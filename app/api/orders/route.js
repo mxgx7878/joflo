@@ -7,6 +7,8 @@ import { chargeCard, refundCard, squareEnabled } from '@/lib/server/square';
 import { notify } from '@/lib/server/notify';
 import { withState } from '@/lib/server/respond';
 import { orderForCustomer } from '@/lib/server/state';
+import { loadNetwork } from '@/lib/server/routing';
+import { soldOutRule } from '@/lib/format';
 
 const cleanAddress = (a) => ({ label: str(a?.label, 40) || 'Delivery', line1: str(a?.line1, 160), city: str(a?.city, 80), state: str(a?.state, 4).toUpperCase(), postcode: str(a?.postcode, 12), country: 'United States' });
 
@@ -46,6 +48,11 @@ export const POST = route(async (req) => {
   const byId = Object.fromEntries(products.map((p) => [p.id, p]));
   const bad = cart.filter((c) => !byId[c.productId] || byId[c.productId].price == null);
   if (bad.length) fail(400, 'Some items are price-on-request — send them as an inquiry instead.');
+  // out of stock (admin switch, or no live stock left in any warehouse) → can't be ordered
+  const net = await loadNetwork(prisma, products.map((p) => p.id));
+  const liveStock = (pid) => net.warehouses.reduce((s, w) => s + net.avail(w.id, pid), 0);
+  const out = products.filter((p) => soldOutRule(p, liveStock(p.id)));
+  if (out.length) fail(400, `${out.map((p) => p.name).join(', ')} ${out.length > 1 ? 'are' : 'is'} out of stock — please remove ${out.length > 1 ? 'them' : 'it'} from your cart.`);
   const lines = cart.map((c) => { const p = byId[c.productId]; return { productId: p.id, name: p.name, size: [p.size, p.pack].filter(Boolean).join(' · '), img: p.img, qty: c.qty, price: p.price }; });
 
   const customer = user ? { name: user.name, email: user.email, phone: user.phone, company: user.company } : { name: str(g.name, 120), email: str(g.email, 160).toLowerCase(), phone: str(g.phone, 40), company: str(g.company, 160) };

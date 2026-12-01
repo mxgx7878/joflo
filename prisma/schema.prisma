@@ -101,6 +101,7 @@ model Product {
   lowStock    Int      @default(10)
   moq         Int      @default(1)
   status      String   @default("active") // active | hidden
+  outOfStock  Boolean  @default(false) // admin "Out of stock" switch — still shown in the store, can't be added to cart
   featured    Boolean  @default(false)
   bestSeller  Boolean  @default(false)
   newArrival  Boolean  @default(false)

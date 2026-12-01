@@ -86,7 +86,7 @@ function ProductsInner() {
                       <td className="text-[12px] font-mono text-charcoal/60 whitespace-nowrap">{p.sku}</td>
                       <td className="whitespace-nowrap"><span className="text-navy font-semibold">{p.cat}</span><span className="block text-[11.5px] text-charcoal/50">{p.dept}</span></td>
                       <td className="text-right whitespace-nowrap">{typeof p.price === 'number' ? <b className="text-navy">{money(p.price)}</b> : <span className="text-[12px] font-bold text-emerald">On request</span>}</td>
-                      <td className="whitespace-nowrap"><span className="font-bold text-navy mr-2">{p.stock}</span><Pill meta={STOCK_STATE[st]} /></td>
+                      <td className="whitespace-nowrap"><span className="font-bold text-navy mr-2">{p.stock}</span><Pill meta={STOCK_STATE[st]} />{p.outOfStock && <span className="block text-[10.5px] font-bold text-[#B4432F] mt-0.5">Switched off by admin</span>}</td>
                       <td className="text-center">{suppliersOf[p.id] ? <span className="font-bold text-navy">{suppliersOf[p.id]}</span> : <span className="pill bg-[#F8E7E3] text-[#B4432F]">None</span>}{p.source === 'supplier_request' && <span className="block text-[10.5px] font-bold text-[#5B3FA0]">Supplier-added</span>}</td>
                       <td>
                         <div className="flex gap-1">

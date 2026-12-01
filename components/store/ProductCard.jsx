@@ -1,7 +1,7 @@
 'use client';
 import { useStore } from '@/lib/store';
 import { productImg } from '@/lib/catalogue';
-import { money, priced, catLine, sizeLine, fmtExpiry, isExpired } from '@/lib/format';
+import { money, priced, soldOut, catLine, sizeLine, fmtExpiry, isExpired } from '@/lib/format';
 import { useUI } from './ui';
 import { useProductActions, tagStyle } from './shared';
 import { Heart, ShoppingBag, Eye, Mail } from './icons';
@@ -14,13 +14,15 @@ export function ProductCard({ p }) {
     <article className="pcard group">
       <div className="pimg relative aspect-square rounded-2xl overflow-hidden bg-white border border-navy/[.07]">
         <img src={productImg(p)} alt={p.name} className="w-full h-full object-contain" loading="lazy" decoding="async" />
-        {p.tag && <span className={`tag ${tagStyle[p.tag] || 'bg-gold-soft text-navy'}`}>{p.tag}</span>}
+        {soldOut(p) ? <span className="tag bg-[#B4432F] text-white">Out of stock</span> : p.tag && <span className={`tag ${tagStyle[p.tag] || 'bg-gold-soft text-navy'}`}>{p.tag}</span>}
         <button type="button" className={`wish ${on ? 'on' : ''}`} aria-pressed={on} aria-label={`${on ? 'Remove from' : 'Add to'} wishlist: ${p.name}`} onClick={() => wish(p.id)}>
           <Heart />
         </button>
         <div className="pactions">
           <button type="button" className="pact bg-white text-navy hover:bg-ivory" onClick={() => openQuick(p.id)}><Eye />Quick View</button>
-          {priced(p) ? (
+          {priced(p) && soldOut(p) ? (
+            <button type="button" className="pact" disabled aria-label={`${p.name} is out of stock`}><ShoppingBag />Out of Stock</button>
+          ) : priced(p) ? (
             <button type="button" className="pact bg-navy text-white hover:bg-emerald" onClick={() => add(p.id)}><ShoppingBag />Add to Cart</button>
           ) : (
             <button type="button" className="pact bg-gold-soft text-navy hover:bg-gold" onClick={() => enquire(p.id)}><Mail />Enquire Now</button>
@@ -40,7 +42,9 @@ export function ProductCard({ p }) {
               <span className="text-[17px] font-extrabold text-navy">{money(p.price)}</span>
               {p.real && <span className="block text-[10px] font-bold uppercase tracking-wider text-emerald/80">Wholesale price / case</span>}
             </p>
-            <button type="button" className="add-mini" aria-label={`Add ${p.name} to cart`} onClick={() => add(p.id)}><ShoppingBag /></button>
+            {soldOut(p)
+              ? <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#B4432F] whitespace-nowrap">Out of stock</span>
+              : <button type="button" className="add-mini" aria-label={`Add ${p.name} to cart`} onClick={() => add(p.id)}><ShoppingBag /></button>}
           </div>
         ) : (
           <div className="mt-3 flex flex-col items-stretch md:flex-row md:items-center justify-between gap-2.5">
@@ -71,10 +75,10 @@ export function RecoCard({ p }) {
         <p className="text-[12px] text-charcoal/55">{p.size}</p>
         {p.expiryDate && <p className={`text-[11px] font-semibold ${isExpired(p.expiryDate) ? 'text-[#B4432F]' : 'text-charcoal/55'}`}>{isExpired(p.expiryDate) ? 'Expired' : 'Exp.'} {fmtExpiry(p.expiryDate)}</p>}
         <div className="mt-auto pt-2 flex items-center justify-between">
-          <span className={`font-extrabold ${priced(p) ? 'text-navy' : 'text-emerald text-[13px]'}`}>{priced(p) ? money(p.price) : 'Price on request'}</span>
+          <span className={`font-extrabold ${priced(p) ? 'text-navy' : 'text-emerald text-[13px]'}`}>{priced(p) ? money(p.price) : 'Price on request'}{soldOut(p) && <span className="block text-[10px] font-extrabold uppercase tracking-wider text-[#B4432F]">Out of stock</span>}</span>
           <span className="flex gap-1.5">
             <button type="button" className={`wish !static !w-9 !h-9 !shadow-none border border-navy/10 ${on ? 'on' : ''}`} aria-pressed={on} aria-label={`Wishlist ${p.name}`} onClick={() => wish(p.id)}><Heart /></button>
-            <button type="button" className="add-mini !w-9 !h-9" aria-label={`${priced(p) ? 'Add to cart' : 'Enquire about'} ${p.name}`} onClick={() => (priced(p) ? add(p.id) : enquire(p.id))}>{priced(p) ? <ShoppingBag /> : <Mail />}</button>
+            <button type="button" className="add-mini !w-9 !h-9" disabled={priced(p) && soldOut(p)} aria-label={priced(p) && soldOut(p) ? `${p.name} is out of stock` : `${priced(p) ? 'Add to cart' : 'Enquire about'} ${p.name}`} onClick={() => (priced(p) ? add(p.id) : enquire(p.id))}>{priced(p) ? <ShoppingBag /> : <Mail />}</button>
           </span>
         </div>
       </div>

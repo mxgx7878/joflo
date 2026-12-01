@@ -102,7 +102,9 @@ export default function CheckoutPage() {
   }, [ready, addrKey, cartKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const showPricing = settings.showPricing !== false;
-  const lines = useMemo(() => Object.entries(cart).map(([id, qty]) => ({ p: products.find((x) => x.id === id), qty })).filter((l) => l.p && typeof l.p.price === 'number'), [cart, products]);
+  const lines = useMemo(() => Object.entries(cart).map(([id, qty]) => ({ p: products.find((x) => x.id === id), qty })).filter((l) => l.p && typeof l.p.price === 'number' && !l.p.soldOut), [cart, products]);
+  // out of stock (admin switch, or no stock left) — kept in the cart but left out of the order
+  const soldOutLines = useMemo(() => Object.entries(cart).map(([id, qty]) => ({ p: products.find((x) => x.id === id), qty })).filter((l) => l.p && typeof l.p.price === 'number' && l.p.soldOut), [cart, products]);
   const quoteOnly = useMemo(() => Object.entries(cart).map(([id, qty]) => ({ p: products.find((x) => x.id === id), qty })).filter((l) => l.p && typeof l.p.price !== 'number'), [cart, products]);
   const subtotal = Math.round(lines.reduce((s, l) => s + l.p.price * l.qty, 0) * 100) / 100;
   const shipping = estimate?.deliveryFee ?? null;
@@ -178,7 +180,21 @@ export default function CheckoutPage() {
       <MinimalHeader secure />
       <main className="max-w-site mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-28 lg:py-12">
         <p className="kicker">Checkout</p>
-        <h1 className="h-display text-navy text-[2rem] sm:text-[2.5rem] mt-2">{lines.length && showPricing ? 'Place your order' : 'Request a quote'}</h1>
+        <h1 className="h-display text-navy text-[2rem] sm:text-[2.5rem] mt-2">{(lines.length || soldOutLines.length) && showPricing ? 'Place your order' : 'Request a quote'}</h1>
+
+        {soldOutLines.length > 0 && (
+          <div role="status" className="mt-6 rounded-2xl border border-[#B4432F]/30 bg-[#F8E7E3]/60 px-4 sm:px-5 py-4 max-w-3xl">
+            <p className="font-extrabold text-[#B4432F] text-[14px]">{soldOutLines.length > 1 ? `${soldOutLines.length} items in your cart are` : 'An item in your cart is'} out of stock and can&apos;t be ordered right now</p>
+            <ul className="mt-2 space-y-1.5">
+              {soldOutLines.map(({ p, qty }) => (
+                <li key={p.id} className="flex items-center justify-between gap-3 text-[13px]">
+                  <span className="text-navy font-semibold truncate">{p.name} <span className="text-charcoal/50 font-normal">× {qty}</span></span>
+                  <button type="button" onClick={() => removeFromCart(p.id)} className="shrink-0 text-[12px] font-bold text-[#B4432F] hover:underline inline-flex items-center gap-1"><Trash2 className="w-3.5 h-3.5" />Remove</button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {(!lines.length || !showPricing) && quoteOnly.length + lines.length > 0 ? (
           <div className="dash-card mt-8 p-6 sm:p-8 max-w-2xl">
@@ -202,8 +218,8 @@ export default function CheckoutPage() {
         ) : !lines.length ? (
           <div className="dash-card mt-8 text-center py-16 px-6">
             <span className="mx-auto w-16 h-16 rounded-full bg-ivory grid place-items-center text-gold"><ShoppingBag className="w-7 h-7" strokeWidth={1.6} /></span>
-            <p className="font-display text-2xl text-navy mt-5">Your cart is empty</p>
-            <p className="text-[14px] text-charcoal/60 mt-2">Add products from the store to check out.</p>
+            <p className="font-display text-2xl text-navy mt-5">{soldOutLines.length ? 'Nothing to order right now' : 'Your cart is empty'}</p>
+            <p className="text-[14px] text-charcoal/60 mt-2">{soldOutLines.length ? 'Everything in your cart is out of stock — add other products, or check back soon.' : 'Add products from the store to check out.'}</p>
             <div className="mt-6 flex flex-wrap justify-center gap-3">
               <Link href="/#shop" className="btn btn-navy">Continue shopping <ArrowRight className="mv" /></Link>
               <Link href="/account/orders" className="btn btn-line-dark">View my orders</Link>
