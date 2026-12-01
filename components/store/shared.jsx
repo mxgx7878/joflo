@@ -105,6 +105,7 @@ export function useProductActions() {
     const p = find(id);
     if (!p) return;
     if (typeof p.price !== 'number') { enquire(id); return; }
+    if (p.soldOut) { toast({ text: <><b>{p.name}</b> is out of stock</>, product: p }); return; }
     addToCartS(id, qty);
     document.querySelectorAll('[data-cart-count]').forEach((b) => { b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); });
     toast({ text: <><b>{p.name}</b> added to cart</>, product: p, action: { label: 'VIEW CART', onClick: () => useUI.getState().openPanel('cart') } });

@@ -42,7 +42,7 @@ export default function SavedItems() {
                     <div className="flex gap-2">
                       <button type="button" onClick={() => toggleWish(p.id)} className="w-10 h-10 rounded-full border-[1.5px] border-[#E2DED2] grid place-items-center text-charcoal/50 hover:text-[#B4432F] hover:border-[#B4432F]/40" aria-label={`Remove ${p.name}`}><Trash2 className="w-4 h-4" /></button>
                       {isPriced ? (
-                        <button type="button" onClick={() => move(p)} disabled={p.stock <= 0} className="dash-btn dash-btn-navy"><ShoppingBag />{p.stock <= 0 ? 'Out of stock' : 'Move to cart'}</button>
+                        <button type="button" onClick={() => move(p)} disabled={p.soldOut} className="dash-btn dash-btn-navy"><ShoppingBag />{p.soldOut ? 'Out of stock' : 'Move to cart'}</button>
                       ) : (
                         <Link href={`/account/quotes/new?product=${p.id}`} className="dash-btn dash-btn-gold"><Mail />Enquire</Link>
                       )}

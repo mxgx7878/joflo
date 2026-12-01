@@ -24,7 +24,7 @@ export function useCounts() {
   const products = useStore((s) => s.products);
   const wish = useStore((s) => s.wish);
   const cartCount = Object.values(cart).reduce((a, b) => a + b, 0);
-  const cartTotal = Object.entries(cart).reduce((s, [id, q]) => s + (products.find((p) => p.id === id)?.price || 0) * q, 0);
+  const cartTotal = Object.entries(cart).reduce((s, [id, q]) => { const p = products.find((x) => x.id === id); return s + (p && !p.soldOut ? p.price || 0 : 0) * q; }, 0); // out-of-stock lines aren't ordered
   return { cartCount: ready ? cartCount : 0, cartTotal: ready ? cartTotal : 0, wishCount: ready ? wish.length : 0 };
 }
 

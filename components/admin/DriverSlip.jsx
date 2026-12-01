@@ -101,7 +101,7 @@ export default function DriverSlip({ order, back }) {
                         <>
                           <p className="font-bold text-navy">{s.w.name}</p>
                           <p className="text-charcoal/75">{addr(s.w) || s.w.suburb}</p>
-                          <p className="text-charcoal/60">{s.v?.isHouse ? 'JOLOF TRADE CENTER' : s.v?.company || s.v?.name}{s.v?.phone ? ` · ${s.v.phone}` : ''}</p>
+                          <p className="text-charcoal/60">{s.v?.isHouse ? 'JOLOF TRADE CENTER' : s.v ? s.v.company || s.v.name : 'Deleted supplier'}{s.v?.phone ? ` · ${s.v.phone}` : ''}</p>
                         </>
                       ) : s.key === 'direct' ? (
                         <p className="font-bold text-navy">Direct from JOLOF TRADE CENTER</p>
