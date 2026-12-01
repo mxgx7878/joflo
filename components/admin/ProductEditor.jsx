@@ -11,7 +11,7 @@ import { useDepartments } from '@/lib/departments';
 import { SUPPLIER_STATUS } from '@/components/admin/suppliers';
 
 const IMAGES = [...new Set(SEED_PRODUCTS.map((p) => p.img))];
-const blank = { name: '', brand: '', expiryDate: '', dept: 'Food', cat: 'Spices & Seasonings', size: '', pack: '', price: '', priceMode: 'fixed', tag: '', desc: '', img: IMAGES[0], stock: 0, lowStock: 10, moq: 1, status: 'active', featured: false, bestSeller: false, newArrival: true, recommended: false };
+const blank = { name: '', brand: '', expiryDate: '', dept: 'Food', cat: 'Spices & Seasonings', size: '', pack: '', price: '', priceMode: 'fixed', tag: '', desc: '', img: IMAGES[0], stock: 0, lowStock: 10, moq: 1, status: 'active', outOfStock: false, featured: false, bestSeller: false, newArrival: true, recommended: false };
 
 export default function ProductEditor({ product, open, onClose, onDelete }) {
   const categories = useStore((s) => s.categories);
@@ -208,6 +208,14 @@ export default function ProductEditor({ product, open, onClose, onDelete }) {
           <div>
             <span className="dash-label">Visibility</span>
             <Toggle label="Visible in store" checked={f.status === 'active'} onChange={(v) => set({ status: v ? 'active' : 'hidden' })} />
+            <Toggle label="Out of stock" checked={!!f.outOfStock} onChange={(v) => set({ outOfStock: v })} />
+            <p className="text-[11.5px] text-charcoal/55 -mt-1">
+              {f.outOfStock
+                ? 'Still shown in the store, but shoppers can’t add it to the cart.'
+                : f.priceMode === 'fixed' && totalStock === 0
+                  ? <span className="font-semibold text-[#B4432F]">No stock in any warehouse — shown as out of stock until stock is added.</span>
+                  : 'Turn on to stop orders while keeping the product visible. Also automatic when stock reaches 0.'}
+            </p>
           </div>
           <div>
             <span className="dash-label">Home page placement</span>

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useStore, useStoreReady, useCurrentUser } from '@/lib/store';
 import { productImg } from '@/lib/catalogue';
-import { money, priced, catLine, sizeLine, payOptionsPhrase, fmtExpiry, isExpired } from '@/lib/format';
+import { money, priced, soldOut, catLine, sizeLine, payOptionsPhrase, fmtExpiry, isExpired } from '@/lib/format';
 import { useUI } from './ui';
 import { FilterLink, CosLink, useCatalogue, useProductActions } from './shared';
 import { accountHref, dashLabel, useCounts } from './SiteHeader';
@@ -98,7 +98,8 @@ export function CartDrawer() {
   const { cartCount, cartTotal } = useCounts();
   const showPricing = useStore((s) => s.settings.showPricing !== false);
   const rows = ready ? Object.entries(cart).map(([id, q]) => ({ p: products.find((x) => x.id === id), q })).filter((r) => r.p) : [];
-  const buyable = showPricing && rows.some((r) => priced(r.p));
+  const buyable = showPricing && rows.some((r) => priced(r.p) && !soldOut(r.p));
+  const outRows = rows.filter((r) => priced(r.p) && soldOut(r.p));
 
   return (
     <aside id="cartDrawer" className={`drawer right fixed top-0 bottom-0 right-0 z-[100] w-full sm:w-[440px] bg-white flex flex-col ${open ? 'open' : ''}`} role="dialog" aria-modal="true" aria-label="Shopping cart" aria-hidden={!open}>
@@ -114,13 +115,14 @@ export function CartDrawer() {
               <p className="text-[10px] font-extrabold tracking-[.16em] uppercase text-gold">{p.dept}</p>
               <p className="font-bold text-navy leading-snug">{p.name}</p>
               <p className="text-[12px] text-charcoal/55">{p.size} · {priced(p) ? money(p.price) : 'Price on request'}</p>
+              {priced(p) && soldOut(p) && <p className="mt-1 text-[11.5px] font-bold text-[#B4432F]">Out of stock — remove it to check out</p>}
               <div className="mt-3 flex items-center justify-between">
                 <div className="qty">
                   <button type="button" aria-label="Decrease quantity" onClick={() => setQty(p.id, q - 1)}><Minus width={14} height={14} /></button>
                   <span aria-label="Quantity">{q}</span>
                   <button type="button" aria-label="Increase quantity" onClick={() => setQty(p.id, q + 1)}><Plus width={14} height={14} /></button>
                 </div>
-                <span className="font-extrabold text-navy">{priced(p) ? money(p.price * q) : <span className="text-emerald text-[12.5px]">Quote</span>}</span>
+                <span className="font-extrabold text-navy">{priced(p) && soldOut(p) ? <span className="text-charcoal/40 line-through">{money(p.price * q)}</span> : priced(p) ? money(p.price * q) : <span className="text-emerald text-[12.5px]">Quote</span>}</span>
               </div>
             </div>
             <button type="button" className="self-start text-charcoal/40 hover:text-[#B4432F] w-8 h-8 grid place-items-center" aria-label={`Remove ${p.name}`} onClick={() => removeFromCart(p.id)}><Trash2 className="w-[18px] h-[18px]" /></button>
@@ -138,9 +140,12 @@ export function CartDrawer() {
         <div className="border-t border-navy/10 p-6 bg-ivory">
           {buyable ? (<>
             <div className="flex items-center justify-between"><span className="font-bold text-navy">Subtotal</span><span className="font-extrabold text-xl text-navy">{money(cartTotal)}</span></div>
+            {outRows.length > 0 && <p className="text-[12px] font-semibold text-[#B4432F] mt-1">{outRows.length} out-of-stock item{outRows.length > 1 ? 's are' : ' is'} not included.</p>}
             <p className="text-[12px] text-charcoal/55 mt-1">Prices in USD. Delivery is calculated by distance at checkout. {payOpts.card ? `${payOptionsPhrase(payOpts).replace(/^p/, 'P')}.` : `${payOptionsPhrase(payOpts).replace(/^p/, 'P')} — nothing to pay online.`}</p>
             <button type="button" className="btn btn-navy w-full mt-5" onClick={() => { closeAll(); router.push('/checkout'); }}><Lock />Checkout</button>
-          </>) : (
+          </>) : showPricing && outRows.length > 0 && outRows.length === rows.filter((r) => priced(r.p)).length ? (
+            <p className="text-[13px] font-semibold text-[#B4432F]">{outRows.length > 1 ? 'These items are' : 'This item is'} out of stock right now — remove {outRows.length > 1 ? 'them' : 'it'} or check back soon.</p>
+          ) : (
             <p className="text-[13px] text-charcoal/65">These items are priced on request — send them to our team and we&apos;ll reply with a quote.</p>
           )}
           <button type="button" className="btn btn-line-dark w-full mt-3" onClick={() => openEnquiry({ type: 'cart' })}>Request Bulk Quote for Cart</button>
@@ -175,7 +180,9 @@ export function WishDrawer() {
               <p className="font-bold text-navy leading-snug">{p.name}</p>
               <p className="text-[12px] text-charcoal/55">{sizeLine(p)} · {priced(p) ? money(p.price) : 'Price on request'}</p>
               <div className="mt-3 flex gap-2">
-                {priced(p) ? (
+                {priced(p) && soldOut(p) ? (
+                  <button type="button" disabled className="h-9 px-4 rounded-full bg-[#EDE8DE] text-navy/40 text-[12px] font-bold cursor-not-allowed">Out of stock</button>
+                ) : priced(p) ? (
                   <button type="button" className="h-9 px-4 rounded-full bg-navy text-white text-[12px] font-bold hover:bg-emerald transition" onClick={() => { toggleWishS(p.id); add(p.id); }}>Move to Cart</button>
                 ) : (
                   <button type="button" className="h-9 px-4 rounded-full bg-gold-soft text-navy text-[12px] font-bold hover:bg-gold transition" onClick={() => enquire(p.id)}>Enquire Now</button>
@@ -226,22 +233,27 @@ export function QuickView() {
                   {isExpired(p.expiryDate) ? 'Expired' : 'Expiry date'}: {fmtExpiry(p.expiryDate)}
                 </p>
               )}
+              {soldOut(p) && <p className="mt-3 inline-flex self-start items-center rounded-full px-3 py-1 text-[12px] font-extrabold uppercase tracking-wider bg-[#F8E7E3] text-[#B4432F]">Out of stock</p>}
               <p className="mt-5 flex items-baseline gap-2">
                 <span className="text-[1.7rem] font-extrabold text-navy">{priced(p) ? money(p.price) : 'Price on request'}</span>
                 <span className="text-[11px] font-bold uppercase tracking-wider text-charcoal/45">{p.real ? 'Wholesale price per case · USD' : priced(p) ? 'USD' : 'Wholesale pricing'}</span>
               </p>
               <p className="mt-5 text-charcoal/70 leading-relaxed">{p.desc}</p>
               <div className="mt-7 flex flex-wrap items-center gap-3">
-                {priced(p) && (
+                {priced(p) && !soldOut(p) && (
                   <div className="qty">
                     <button type="button" aria-label="Decrease quantity" onClick={() => setQty((q) => Math.max(1, q - 1))}><Minus className="w-4 h-4" /></button>
                     <span aria-live="polite">{qty}</span>
                     <button type="button" aria-label="Increase quantity" onClick={() => setQty((q) => Math.min(999, q + 1))}><Plus className="w-4 h-4" /></button>
                   </div>
                 )}
-                <button type="button" className="btn btn-gold flex-1" onClick={() => { if (!priced(p)) { enquire(p.id); return; } add(p.id, qty); closeAll(); }}>
-                  {priced(p) ? <><ShoppingBag />Add to Cart</> : <><Mail />Enquire Now</>}
-                </button>
+                {priced(p) && soldOut(p) ? (
+                  <button type="button" className="btn flex-1 bg-[#EDE8DE] text-navy/40 cursor-not-allowed" disabled><ShoppingBag />Out of Stock</button>
+                ) : (
+                  <button type="button" className="btn btn-gold flex-1" onClick={() => { if (!priced(p)) { enquire(p.id); return; } add(p.id, qty); closeAll(); }}>
+                    {priced(p) ? <><ShoppingBag />Add to Cart</> : <><Mail />Enquire Now</>}
+                  </button>
+                )}
                 <button type="button" className={`icon-btn border border-navy/15 !w-12 !h-12 ${on ? '!text-[#B4432F]' : ''}`} aria-label="Add to wishlist" aria-pressed={on} onClick={() => wish(p.id)}>
                   <Heart style={{ fill: on ? '#B4432F' : 'none' }} />
                 </button>

@@ -48,7 +48,7 @@ export default function FulfilmentCard({ order }) {
                   <div className="min-w-0">
                     {un ? <p className="font-extrabold text-[#B4432F]">No supplier had enough stock</p> : (
                       <>
-                        <Link href={`/admin/vendors/${v?.id}`} className="font-extrabold text-navy hover:text-emerald">{v?.company}</Link>
+                        {v ? <Link href={`/admin/vendors/${v.id}`} className="font-extrabold text-navy hover:text-emerald">{v.company || v.name}</Link> : <span className="font-extrabold text-charcoal/55">Deleted supplier</span>}
                         {v?.isHouse && <span className="ml-2 pill bg-gold-soft text-navy">JOLOF stock</span>}
                         <p className="text-[12.5px] text-charcoal/60">{w?.name} · {getLocation(w?.locationId)?.city} → {order.location?.city || '—'} · {fmtKm(g.distanceKm ?? distanceKm(order.location, getLocation(w?.locationId)))}{order.fulfilments?.[g.key]?.fee ? ` · delivery ${money(order.fulfilments[g.key].fee)}` : ''}</p>
                       </>

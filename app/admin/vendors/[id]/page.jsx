@@ -1,8 +1,8 @@
 'use client';
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
-import { ArrowLeft, Warehouse, Package, Truck, DollarSign, Mail, Phone, Building2, Plus, Pencil, MapPin, Check, Ban, RotateCcw } from 'lucide-react';
+import { useParams, useRouter } from 'next/navigation';
+import { ArrowLeft, Warehouse, Package, Truck, DollarSign, Mail, Phone, Building2, Plus, Pencil, MapPin, Check, Ban, RotateCcw, Trash2 } from 'lucide-react';
 import { useStore, useStoreReady } from '@/lib/store';
 import { money, fmtDate, sizeLine } from '@/lib/format';
 import { getLocation, locationLabel, fmtKm } from '@/lib/locations';
@@ -12,6 +12,7 @@ import { useToast } from '@/components/Providers';
 import { Card, TableWrap, KV, Thumb, Initials, Skeleton, useConfirm } from '@/components/admin/common';
 import { useSuppliers, SUPPLIER_STATUS } from '@/components/admin/suppliers';
 import WarehouseForm from '@/components/vendor/WarehouseForm';
+import DeleteSupplierDialog from '@/components/admin/DeleteSupplierDialog';
 
 export default function VendorDetail() {
   const { id } = useParams();
@@ -24,6 +25,8 @@ export default function VendorDetail() {
   const [ask, dialog] = useConfirm();
   const [tab, setTab] = useState('products');
   const [whEdit, setWhEdit] = useState(null);
+  const [del, setDel] = useState(null);
+  const router = useRouter();
   const row = all.find((r) => r.v.id === id);
   const byId = useMemo(() => Object.fromEntries(products.map((p) => [p.id, p])), [products]);
 
@@ -37,6 +40,7 @@ export default function VendorDetail() {
   return (
     <>
       {dialog}
+      <DeleteSupplierDialog supplier={del} onClose={() => setDel(null)} onDeleted={() => router.replace('/admin/vendors')} />
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-6">
         <div>
           <Link href="/admin/vendors" className="inline-flex items-center gap-1.5 text-[12.5px] font-bold text-charcoal/60 hover:text-navy"><ArrowLeft className="w-4 h-4" /> Suppliers</Link>
@@ -51,6 +55,7 @@ export default function VendorDetail() {
             {v.status === 'pending' && <button className="dash-btn dash-btn-navy" onClick={() => status('active', `${v.company} approved — orders will now route to them`)}><Check /> Approve supplier</button>}
             {v.status === 'active' && <button className="dash-btn dash-btn-danger" onClick={() => ask({ title: `Suspend ${v.company}?`, body: 'New orders stop routing to their warehouses and their stock is hidden from the storefront. Shipments already assigned stay with them.', confirm: 'Suspend', danger: true }, () => status('suspended', `${v.company} suspended`))}><Ban /> Suspend</button>}
             {v.status === 'suspended' && <button className="dash-btn dash-btn-navy" onClick={() => status('active', `${v.company} reactivated`)}><RotateCcw /> Reactivate</button>}
+            <button className="dash-btn dash-btn-danger" onClick={() => setDel(row)}><Trash2 /> Delete permanently</button>
           </div>
         )}
       </div>

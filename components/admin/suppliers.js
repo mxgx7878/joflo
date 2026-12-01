@@ -39,4 +39,4 @@ export function useSuppliers() {
 }
 
 /** short label for a supplier ("Sahel Wholesale Foods" → "Sahel Wholesale") */
-export const shortName = (v) => (v?.type === 'house' ? 'JOLOF' : (v?.company || '').split(' ').slice(0, 2).join(' '));
+export const shortName = (v) => (!v ? 'Deleted supplier' : v.type === 'house' ? 'JOLOF' : (v.company || v.name || '').split(' ').slice(0, 2).join(' '));

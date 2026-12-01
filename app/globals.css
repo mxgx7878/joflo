@@ -99,6 +99,7 @@
   .add-mini:hover{ background:var(--gold); color:var(--navy); transform:rotate(-8deg); }
   .add-mini svg{ width:18px; height:18px; }
   .add-mini.done{ background:var(--emerald); }
+  .add-mini:disabled, .pact:disabled{ background:#EDE8DE; color:rgba(11,35,71,.38); cursor:not-allowed; transform:none; }
   @media (hover:none), (max-width:767px){ .pactions{ display:none; } }
   .tag{ position:absolute; top:12px; left:12px; font-size:10px; font-weight:800; letter-spacing:.16em; text-transform:uppercase; padding:.38rem .6rem; border-radius:999px; }
 
