@@ -137,7 +137,7 @@ function RegisterForm() {
               </select>
               <p className="err">{err.businessType}</p>
             </div>
-            <Input id="line1" label={type === 'supplier' ? 'Warehouse address *' : 'Store address *'} className="sm:col-span-2" value={f.line1} onChange={up('line1')} error={err.line1} />
+            <Input id="line1" label={type === 'supplier' ? 'Warehouse address *' : 'Office / business address *'} className="sm:col-span-2" value={f.line1} onChange={up('line1')} error={err.line1} />
             <Input id="city" label="City *" value={f.city} onChange={up('city')} error={err.city} />
             <div className="grid grid-cols-2 gap-4">
               <div className={`field ${err.state ? 'invalid' : ''}`}>
@@ -148,6 +148,7 @@ function RegisterForm() {
               <Input id="postcode" label="ZIP code *" value={f.postcode} onChange={up('postcode')} error={err.postcode} inputMode="numeric" />
             </div>
           </div>
+          {type === 'retailer' && <p className="text-[12px] text-charcoal/55 mt-3">Used for billing on your invoices. You'll add where we deliver at checkout — it can be a different address.</p>}
           {type === 'supplier' && (
             <div className={`field mt-4 ${err.locationId ? 'invalid' : ''}`}>
               <label htmlFor="locationId">Nearest delivery city (used for order routing) *</label>

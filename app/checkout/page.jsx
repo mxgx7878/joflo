@@ -68,9 +68,14 @@ export default function CheckoutPage() {
   const OfflineIcon = Banknote;
   const feeLabel = cardFeeLabel(payOpts.cardFee);
 
+  // signed-in customers: delivery address book only (the office address is for billing). Empty book → type one in; it's saved after the order.
+  const book = useMemo(() => (user?.addresses || []).filter((a) => a.kind !== 'office'), [user]);
+  const office = user?.addresses?.find((a) => a.kind === 'office') || null;
+  const [typing, setTyping] = useState(false);
+  const newAddr = !!user && (typing || !book.length);
   useEffect(() => {
-    if (user && !addressId) { const d = user.addresses.find((a) => a.isDefault) || user.addresses[0]; if (d) setAddressId(d.id); }
-  }, [user, addressId]);
+    if (user && (!addressId || !book.some((a) => a.id === addressId))) { const d = book.find((a) => a.isDefault) || book[0]; setAddressId(d ? d.id : null); }
+  }, [user, book, addressId]);
 
   // guest address starts from the chosen delivery location
   useEffect(() => {
@@ -79,27 +84,28 @@ export default function CheckoutPage() {
   }, [location?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const isGuest = ready && !user;
-  const address = isGuest ? { label: 'Delivery', ...gAddr, country: 'United States' } : user?.addresses.find((a) => a.id === addressId) || null;
+  const typed = isGuest || newAddr; // address comes from the fields below, not the saved list
+  const address = typed ? { label: 'Delivery', ...gAddr, country: 'United States' } : book.find((a) => a.id === addressId) || null;
   const addrLoc = address && (address.city || address.state) ? locationFromAddress(address) : null;
   const mismatch = location && addrLoc && addrLoc.state !== location.state ? addrLoc : null;
 
   // delivery is priced by road distance from the warehouse(s) that will ship — customers only see JOLOF TRADE CENTER
   const [estimate, setEstimate] = useState(null);
   const [estimating, setEstimating] = useState(false);
-  const addrKey = isGuest ? `${gAddr.line1}|${gAddr.city}|${gAddr.state}|${gAddr.postcode}` : addressId || '';
+  const addrKey = typed ? `${gAddr.line1}|${gAddr.city}|${gAddr.state}|${gAddr.postcode}` : addressId || '';
   const cartKey = JSON.stringify(cart);
   useEffect(() => {
     if (!ready) return undefined;
-    const target = isGuest ? (gAddr.city && gAddr.state ? { ...gAddr, country: 'United States' } : null) : null;
-    if (!target && !addressId) { setEstimate(null); return undefined; }
+    const target = typed ? (gAddr.city && gAddr.state ? { ...gAddr, country: 'United States' } : null) : null;
+    if (!target && (typed || !addressId)) { setEstimate(null); return undefined; }
     let live = true;
     setEstimating(true);
     const t = setTimeout(async () => {
-      const e = await previewDelivery(isGuest ? { address: target } : { addressId });
+      const e = await previewDelivery(typed ? { address: target } : { addressId });
       if (live) { setEstimate(e); setEstimating(false); }
     }, 450);
     return () => { live = false; clearTimeout(t); };
-  }, [ready, addrKey, cartKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ready, typed, addrKey, cartKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const showPricing = settings.showPricing !== false;
   const lines = useMemo(() => Object.entries(cart).map(([id, qty]) => ({ p: products.find((x) => x.id === id), qty })).filter((l) => l.p && typeof l.p.price === 'number' && !l.p.soldOut), [cart, products]);
@@ -135,6 +141,11 @@ export default function CheckoutPage() {
       if (!gAddr.postcode.trim()) e.postcode = 'Required';
       setGErr(e);
       if (Object.keys(e).length) { setError('Please complete the highlighted fields.'); jump(e.name || e.email || e.phone ? 'step-details' : 'step-address'); return; }
+    } else if (newAddr) {
+      const e = {};
+      ['line1', 'city', 'state', 'postcode'].forEach((k) => { if (!String(gAddr[k] || '').trim()) e[k] = 'Required'; });
+      setGErr(e);
+      if (Object.keys(e).length) { setError('Please enter the delivery address.'); jump('step-address'); return; }
     } else if (!address) { setError('Please choose or add a delivery address.'); jump('step-address'); return; }
     // card: get a one-time token from Square's secure form first (the form unmounts while the order is placed)
     let sourceId; let verificationToken;
@@ -151,7 +162,7 @@ export default function CheckoutPage() {
       } catch (e) { setError(e.message || 'Please check your card details.'); jump('step-payment'); return; }
     }
     setPlacing(true);
-    const r = await placeOrder({ address: isGuest ? address : undefined, addressId: isGuest ? undefined : addressId, notes, guest: isGuest ? guest : undefined, paymentMethod: payMethod, sourceId, verificationToken });
+    const r = await placeOrder({ address: typed ? address : undefined, addressId: typed ? undefined : addressId, notes, guest: isGuest ? guest : undefined, paymentMethod: payMethod, sourceId, verificationToken });
     if (!r.ok) { setError(r.error); setPlacing(false); return; }
     router.push(`/checkout/success?order=${r.id}`);
   };
@@ -281,26 +292,37 @@ export default function CheckoutPage() {
 
               <div id="step-address" className="scroll-mt-6">
                 <Step n={isGuest ? '3' : '2'} title="Delivery address">
-                  {isGuest ? (
-                    <div className="grid sm:grid-cols-2 gap-4">
-                      <GInput id="g-line1" label="Street address *" className="sm:col-span-2" value={gAddr.line1} onChange={(v) => setGAddr({ ...gAddr, line1: v })} error={gErr.line1} autoComplete="street-address" placeholder="Unit / street" />
-                      <GInput id="g-city" label="City *" value={gAddr.city} onChange={(v) => setGAddr({ ...gAddr, city: v })} error={gErr.city} />
-                      <div className="grid grid-cols-2 gap-4">
-                        <label className="block"><span className="dash-label">State *</span>
-                          <select className={`dash-input ${gErr.state ? '!border-[#B4432F]' : ''}`} value={gAddr.state} onChange={(e) => setGAddr({ ...gAddr, state: e.target.value })}>
-                            <option value="">—</option>{STATES.map((st) => <option key={st}>{st}</option>)}
-                          </select>
-                        </label>
-                        <GInput id="g-postcode" label="ZIP code *" value={gAddr.postcode} onChange={(v) => setGAddr({ ...gAddr, postcode: v })} error={gErr.postcode} inputMode="numeric" />
-                      </div>
-                    </div>
-                  ) : (
+                  {!isGuest && (
+                    <p className="text-[13px] text-charcoal/60 mb-4 leading-relaxed">
+                      <Building2 className="w-4 h-4 inline -mt-0.5 mr-1.5" />Where should the driver bring <b className="text-navy">{user.company || user.name}</b>'s order? Enter the delivery address, not your office address, if the two are different.
+                    </p>
+                  )}
+                  {typed ? (
                     <>
-                      <p className="text-[13px] text-charcoal/60 mb-4 leading-relaxed">
-                        <Building2 className="w-4 h-4 inline -mt-0.5 mr-1.5" />Delivering to <b className="text-navy">{user.company || user.name}</b> · {user.email}
-                      </p>
-                      <AddressPicker value={addressId} onChange={setAddressId} />
+                      <div className="grid sm:grid-cols-2 gap-4">
+                        <GInput id="g-line1" label="Street address *" className="sm:col-span-2" value={gAddr.line1} onChange={(v) => setGAddr({ ...gAddr, line1: v })} error={gErr.line1} autoComplete="street-address" placeholder="Unit / street" />
+                        <GInput id="g-city" label="City *" value={gAddr.city} onChange={(v) => setGAddr({ ...gAddr, city: v })} error={gErr.city} />
+                        <div className="grid grid-cols-2 gap-4">
+                          <label className="block"><span className="dash-label">State *</span>
+                            <select className={`dash-input ${gErr.state ? '!border-[#B4432F]' : ''}`} value={gAddr.state} onChange={(e) => setGAddr({ ...gAddr, state: e.target.value })}>
+                              <option value="">—</option>{STATES.map((st) => <option key={st}>{st}</option>)}
+                            </select>
+                          </label>
+                          <GInput id="g-postcode" label="ZIP code *" value={gAddr.postcode} onChange={(v) => setGAddr({ ...gAddr, postcode: v })} error={gErr.postcode} inputMode="numeric" />
+                        </div>
+                      </div>
+                      {!isGuest && (
+                        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-[12.5px]">
+                          <span className="text-charcoal/55">We'll save this address for your next orders.</span>
+                          <span className="flex flex-wrap gap-4 font-bold">
+                            {office && <button type="button" className="text-emerald hover:text-navy" onClick={() => { setGAddr({ line1: office.line1, city: office.city, state: office.state, postcode: office.postcode }); setGErr({}); }}>Use my office address</button>}
+                            {book.length > 0 && <button type="button" className="text-navy hover:text-emerald" onClick={() => { setTyping(false); setGErr({}); }}>Choose a saved address</button>}
+                          </span>
+                        </div>
+                      )}
                     </>
+                  ) : (
+                    <AddressPicker value={addressId} onChange={setAddressId} onAddNew={() => { setGAddr({ line1: '', city: location?.city || '', state: location?.state || '', postcode: '' }); setGErr({}); setTyping(true); }} />
                   )}
                   {mismatch && (
                     <div className="mt-4 rounded-xl bg-gold-pale border border-gold/30 px-4 py-3 text-[13px] text-[#6d4f12] flex flex-wrap items-center justify-between gap-3">

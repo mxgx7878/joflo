@@ -9,6 +9,17 @@ import { withState } from '@/lib/server/respond';
 import { orderForCustomer } from '@/lib/server/state';
 import { loadNetwork } from '@/lib/server/routing';
 import { soldOutRule } from '@/lib/format';
+import { resolveAddress } from '@/lib/server/maps';
+
+const same = (a, b) => ['line1', 'city', 'state', 'postcode'].every((k) => String(a?.[k] || '').trim().toLowerCase() === String(b?.[k] || '').trim().toLowerCase());
+
+/** A delivery address typed at checkout goes into the customer's delivery address book (once) for their next orders. */
+async function rememberDeliveryAddress(user, address) {
+  const book = user.addresses.filter((a) => (a.kind || 'delivery') === 'delivery');
+  if (book.some((a) => same(a, address))) return;
+  const g = await resolveAddress(address);
+  await prisma.address.create({ data: { userId: user.id, kind: 'delivery', label: address.label || 'Delivery', line1: address.line1, city: address.city, state: address.state, postcode: address.postcode, country: address.country, isDefault: !book.some((a) => a.isDefault), lat: g?.lat ?? null, lng: g?.lng ?? null } });
+}
 
 const cleanAddress = (a) => ({ label: str(a?.label, 40) || 'Delivery', line1: str(a?.line1, 160), city: str(a?.city, 80), state: str(a?.state, 4).toUpperCase(), postcode: str(a?.postcode, 12), country: 'United States' });
 
@@ -37,7 +48,8 @@ export const POST = route(async (req) => {
   const guest = !user;
   const g = d.guest || {};
   if (guest && (str(g.name).length < 2 || !EMAIL.test(str(g.email)) || !str(g.phone))) fail(400, 'Please enter your name, email and phone.');
-  let address = d.addressId && user ? user.addresses.find((a) => a.id === d.addressId) : d.address;
+  // signed-in customers pick from their delivery address book (never their office address)
+  let address = d.addressId && user ? user.addresses.find((a) => a.id === d.addressId && (a.kind || 'delivery') === 'delivery') : d.address;
   if (!address) fail(400, 'Please choose a delivery address.');
   address = cleanAddress(address);
   if (!address.line1 || !address.city || !address.state || !address.postcode) fail(400, 'Please complete the delivery address.');
@@ -70,6 +82,7 @@ export const POST = route(async (req) => {
       throw e;
     }
   }
+  if (user && !d.addressId) await rememberDeliveryAddress(user, address).catch((e) => console.error('[orders] could not save delivery address', id, e));
   notify.orderPlaced(id);
   return withState({ id, order: await orderForCustomer(id) });
 });

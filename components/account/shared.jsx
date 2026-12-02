@@ -111,12 +111,15 @@ export function AddressForm({ initial, onSubmit, onCancel, submitLabel = 'Save a
   );
 }
 
-/** Selectable list of saved addresses + "add new" */
-export function AddressPicker({ value, onChange }) {
+/**
+ * Selectable list of saved DELIVERY addresses (the office address is never offered) + "add new".
+ * onAddNew → the caller shows its own address fields instead of the inline form (checkout).
+ */
+export function AddressPicker({ value, onChange, onAddNew }) {
   const user = useCurrentUser();
   const saveAddress = useStore((s) => s.saveAddress);
   const [adding, setAdding] = useState(false);
-  const list = user?.addresses || [];
+  const list = (user?.addresses || []).filter((a) => a.kind !== 'office');
   return (
     <div className="space-y-3">
       {list.length > 0 && (
@@ -153,7 +156,7 @@ export function AddressPicker({ value, onChange }) {
           />
         </div>
       ) : (
-        <button type="button" onClick={() => setAdding(true)} className="text-[13px] font-bold text-emerald hover:text-navy">+ Add a new address</button>
+        <button type="button" onClick={() => (onAddNew ? onAddNew() : setAdding(true))} className="text-[13px] font-bold text-emerald hover:text-navy">+ Deliver to a new address</button>
       )}
     </div>
   );

@@ -149,7 +149,7 @@ export default function DriverSlip({ order, back }) {
               {c.phone && <p className="flex items-center gap-1.5 text-charcoal/75 mt-1"><Phone className="w-3.5 h-3.5 text-navy/40" />{c.phone}</p>}
             </div>
             <div>
-              <p className="dash-label">Address</p>
+              <p className="dash-label">Delivery address</p>
               {a ? (
                 <>
                   <p className="text-charcoal/80 leading-relaxed">{a.label && <b className="text-navy">{a.label}<br /></b>}{a.line1}<br />{a.city} {a.state} {a.postcode}<br />{a.country || 'United States'}</p>
