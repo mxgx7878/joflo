@@ -2,16 +2,56 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { ArrowLeft, ArrowRight, Printer, Truck, MapPin, User, FileText, CheckCircle2, Circle } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Printer, Truck, MapPin, User, FileText, CheckCircle2, Circle, Pencil, Building2 } from 'lucide-react';
 import { useStore, useStoreReady } from '@/lib/store';
 import { money, fmtDate, fmtDateTime, ORDER_STATUS, ORDER_FLOW, paymentMeta, openBalanceRequests } from '@/lib/format';
 import { productImg } from '@/lib/catalogue';
-import { Pill, OrderProgress, EmptyState } from '@/components/ui';
+import { Pill, OrderProgress, EmptyState, Modal } from '@/components/ui';
 import { useToast } from '@/components/Providers';
 import { Card, KV, Skeleton, useConfirm, Initials } from '@/components/admin/common';
 import FulfilmentCard from '@/components/admin/FulfilmentCard';
 import { ConfirmOrderCard, DriverCard, InvoiceCard, PaymentCard, DeleteOrderCard } from '@/components/admin/OrderCards';
 import EmailLogCard from '@/components/admin/EmailLogCard';
+import { STATES } from '@/lib/locations';
+
+/** Admin corrects the delivery address (e.g. the customer used their office address by mistake). */
+function EditDeliveryAddress({ order, open, onClose }) {
+  const save = useStore((s) => s.setOrderDeliveryAddress);
+  const toast = useToast();
+  const [a, setA] = useState({ line1: '', city: '', state: '', postcode: '' });
+  const [err, setErr] = useState('');
+  useEffect(() => { if (open) { const o = order.address || {}; setA({ line1: o.line1 || '', city: o.city || '', state: o.state || '', postcode: o.postcode || '' }); setErr(''); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  const up = (k) => (e) => setA((x) => ({ ...x, [k]: e.target.value }));
+  const pending = order.status === 'pending';
+  const submit = async (e) => {
+    e.preventDefault();
+    if (['line1', 'city', 'state', 'postcode'].some((k) => !String(a[k]).trim())) { setErr('Street, city, state and ZIP are required.'); return; }
+    const r = await save(order.id, { ...a, label: order.address?.label || 'Delivery' });
+    if (!r.ok) return;
+    const x = r.address || {};
+    onClose();
+    toast({ text: !x.located ? 'Delivery address updated — it could not be found on the map, check the delivery fee.'
+      : x.applied ? `Delivery address updated · delivery fee now ${money(x.deliveryFee)}`
+        : `Delivery address updated · fee for the new distance would be ${money(x.deliveryFee)} — change it in Edit prices if needed` });
+  };
+  return (
+    <Modal open={open} onClose={onClose} kicker={order.id} title="Edit delivery address" size="max-w-2xl"
+      footer={<><button type="button" className="dash-btn dash-btn-ghost" onClick={onClose}>Cancel</button><button type="submit" form="edit-delivery" className="dash-btn dash-btn-navy">Save address</button></>}>
+      <form id="edit-delivery" onSubmit={submit} className="grid sm:grid-cols-2 gap-4" noValidate>
+        <label className="block sm:col-span-2"><span className="dash-label">Street address *</span><input className="dash-input" value={a.line1} onChange={up('line1')} placeholder="Unit / street" /></label>
+        <label className="block"><span className="dash-label">City *</span><input className="dash-input" value={a.city} onChange={up('city')} /></label>
+        <div className="grid grid-cols-2 gap-4">
+          <label className="block"><span className="dash-label">State *</span><select className="dash-input" value={a.state} onChange={up('state')}><option value="">—</option>{STATES.map((st) => <option key={st}>{st}</option>)}</select></label>
+          <label className="block"><span className="dash-label">ZIP code *</span><input className="dash-input" value={a.postcode} onChange={up('postcode')} inputMode="numeric" /></label>
+        </div>
+        {err && <p className="sm:col-span-2 text-[12.5px] text-[#B4432F]">{err}</p>}
+        <p className="sm:col-span-2 text-[12.5px] text-charcoal/55">
+          Suppliers stay as assigned; the distance from their warehouses is worked out again. {pending ? 'The delivery fee estimate updates automatically.' : 'Prices are already confirmed, so the delivery fee is not changed — you will see the fee for the new distance and can update it in Edit prices.'} The invoice and driver slip show the new address.
+        </p>
+      </form>
+    </Modal>
+  );
+}
 
 export default function OrderDetail() {
   const { id } = useParams();
@@ -24,6 +64,7 @@ export default function OrderDetail() {
   const [ask, dialog] = useConfirm();
   const [note, setNote] = useState('');
   const [tracking, setTracking] = useState('');
+  const [editAddr, setEditAddr] = useState(false);
   useEffect(() => { if (order) setTracking(order.tracking || ''); }, [order?.id]); // eslint-disable-line
 
   if (!ready) return <Skeleton />;
@@ -168,15 +209,22 @@ export default function OrderDetail() {
             {customer && <Link href={`/admin/customers/${customer.id}`} className="mt-3 inline-block text-[12.5px] font-bold text-emerald hover:text-navy print:hidden">View customer →</Link>}
           </Card>
 
-          <Card title="Delivery">
+          <Card title="Delivery" action={!done && <button type="button" onClick={() => setEditAddr(true)} className="inline-flex items-center gap-1.5 text-[12.5px] font-bold text-emerald hover:text-navy print:hidden"><Pencil className="w-3.5 h-3.5" />Edit address</button>}>
             {order.address ? (
               <p className="flex gap-2 text-[13.5px] text-charcoal/80 leading-relaxed"><MapPin className="w-4 h-4 mt-0.5 text-navy/40 shrink-0" />
                 <span>{order.address.label && <b className="text-navy">{order.address.label}<br /></b>}{order.address.line1}<br />{order.address.city} {order.address.state} {order.address.postcode}<br />{order.address.country}</span>
               </p>
             ) : <p className="text-[13px] text-charcoal/55">No address on file.</p>}
+            {order.billingAddress && (
+              <p className="mt-3 pt-3 border-t border-navy/5 flex gap-2 text-[12.5px] text-charcoal/60 leading-relaxed"><Building2 className="w-4 h-4 mt-0.5 text-navy/30 shrink-0" />
+                <span><b className="text-charcoal/70">Office (bill to):</b> {order.billingAddress.line1}, {order.billingAddress.city} {order.billingAddress.state} {order.billingAddress.postcode}</span>
+              </p>
+            )}
             {order.tracking && <p className="mt-3 text-[13px]"><span className="text-charcoal/55">Tracking:</span> <b className="text-navy">{order.tracking}</b></p>}
             {order.notes && <p className="mt-3 text-[13px] bg-ivory rounded-xl p-3"><b className="text-navy">Customer note:</b> {order.notes}</p>}
           </Card>
+
+          <EditDeliveryAddress order={order} open={editAddr} onClose={() => setEditAddr(false)} />
 
           {order.inquiryId && (
             <Card title="Source" className="print:hidden">

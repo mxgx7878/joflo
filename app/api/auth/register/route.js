@@ -20,7 +20,7 @@ export const POST = route(async (req) => {
       role: supplier ? 'vendor' : 'customer', type, name: str(d.name, 120), email, passwordHash: await hashPassword(String(d.password)),
       phone: str(d.phone, 40), company: str(d.company, 160), abn: str(d.abn, 40), businessType: str(d.businessType, 80),
       status: type === 'individual' ? 'active' : 'pending',
-      ...(addr && !supplier ? { addresses: { create: [{ label: type === 'retailer' ? 'Store' : 'Home', ...addr, isDefault: true, lat: geo?.lat, lng: geo?.lng }] } } : {}),
+      ...(addr && !supplier ? { addresses: { create: [{ kind: 'office', label: 'Office', ...addr, isDefault: false, lat: geo?.lat, lng: geo?.lng }] } } : {}),
       // Warehouse has no "country" column (US only) — passing it made every supplier signup fail
       ...(addr && supplier ? { warehouses: { create: [{ name: `${str(d.company, 120) || str(d.name, 120)} — ${addr.city}`, line1: addr.line1, city: addr.city, state: addr.state, postcode: addr.postcode, lat: geo?.lat, lng: geo?.lng, locationId: str(d.locationId, 60) || geo?.locationId || null }] } } : {}),
     },

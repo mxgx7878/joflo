@@ -14,6 +14,8 @@ export default function InvoiceView({ invoice, back }) {
   // cash / check orders: show what's been received and what's still owed, from the order's recorded payments
   const order = useStore((s) => s.orders.find((o) => o.id === invoice.orderId));
   const cash = order && isOnDelivery(order.paymentMethod) && invoice.status !== 'void' ? order : null;
+  // office (billing) address: kept on invoices issued after the office / delivery split, else the order's copy
+  const bAddr = b.address || order?.billingAddress || null;
   const received = (cash?.cashPayments || []).filter((pm) => !pm.voided);
   const paid = cash ? cash.paid || 0 : 0;
   const balance = cash ? Math.max(0, Math.round((invoice.total - paid) * 100) / 100) : 0;
@@ -52,6 +54,7 @@ export default function InvoiceView({ invoice, back }) {
             <p className="dash-label">Bill to</p>
             <p className="font-bold text-navy">{b.company || b.name}</p>
             {b.company && <p className="text-charcoal/70">{b.name}</p>}
+            {bAddr && <p className="text-charcoal/70 leading-relaxed">{bAddr.line1}<br />{bAddr.city} {bAddr.state} {bAddr.postcode}</p>}
             {b.email && <p className="text-charcoal/70">{b.email}</p>}
             {b.phone && <p className="text-charcoal/70">{b.phone}</p>}
           </div>
