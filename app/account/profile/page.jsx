@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { KeyRound, MapPin, Pencil, Plus, Star, Trash2, UserRound } from 'lucide-react';
+import { Building2, KeyRound, MapPin, Pencil, Plus, Star, Trash2, UserRound } from 'lucide-react';
 import { useStore, useCurrentUser } from '@/lib/store';
 import { fmtDate, USER_STATUS } from '@/lib/format';
 import { Field, Modal, PageHeader, Pill } from '@/components/ui';
@@ -81,6 +81,9 @@ export default function ProfilePage() {
   const [editing, setEditing] = useState(null); // null | 'new' | address
   const [removing, setRemoving] = useState(null);
   if (!user) return null;
+  const office = user.addresses.find((a) => a.kind === 'office') || null;
+  const delivery = user.addresses.filter((a) => a.kind !== 'office');
+  const editingOffice = editing?.kind === 'office';
 
   return (
     <>
@@ -92,10 +95,22 @@ export default function ProfilePage() {
             <ProfileForm key={user.id} user={user} />
           </SectionCard>
 
-          <SectionCard title="Address book" action={<button type="button" onClick={() => setEditing('new')} className="dash-btn dash-btn-navy !h-9"><Plus />Add address</button>}>
-            {user.addresses.length ? (
+          {(user.type === 'retailer' || office) && (
+            <SectionCard title="Office address" kicker="Billing"
+              action={<button type="button" onClick={() => setEditing(office || { kind: 'office', isNew: true })} className="dash-btn dash-btn-ghost !h-9">{office ? <><Pencil />Edit</> : <><Plus />Add</>}</button>}>
+              {office ? (
+                <div className="flex gap-3"><Building2 className="w-4 h-4 text-gold mt-0.5 shrink-0" /><AddressBlock address={office} /></div>
+              ) : (
+                <div className="rounded-2xl bg-ivory p-5 text-[13.5px] text-charcoal/60">No office address yet.</div>
+              )}
+              <p className="mt-3 text-[12.5px] text-charcoal/55">Shown as “Bill to” on your invoices. We never deliver here unless you also add it as a delivery address.</p>
+            </SectionCard>
+          )}
+
+          <SectionCard title="Delivery addresses" kicker="Where we deliver" action={<button type="button" onClick={() => setEditing({ kind: 'delivery', isNew: true })} className="dash-btn dash-btn-navy !h-9"><Plus />Add address</button>}>
+            {delivery.length ? (
               <ul className="grid sm:grid-cols-2 gap-3">
-                {user.addresses.map((a) => (
+                {delivery.map((a) => (
                   <li key={a.id} className={`rounded-2xl border-[1.5px] p-4 flex flex-col ${a.isDefault ? 'border-emerald/50 bg-[#F2F8F5]' : 'border-[#E2DED2]'}`}>
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex gap-3"><MapPin className="w-4 h-4 text-gold mt-0.5 shrink-0" /><AddressBlock address={a} /></div>
@@ -103,14 +118,14 @@ export default function ProfilePage() {
                     </div>
                     <div className="mt-4 pt-3 border-t border-navy/5 flex flex-wrap gap-x-4 gap-y-2 text-[12.5px] font-bold">
                       <button type="button" onClick={() => setEditing(a)} className="inline-flex items-center gap-1.5 text-navy hover:text-emerald"><Pencil className="w-3.5 h-3.5" />Edit</button>
-                      {!a.isDefault && <button type="button" onClick={() => { saveAddress({ id: a.id, isDefault: true }); toast({ text: `${a.label} is now your default address` }); }} className="inline-flex items-center gap-1.5 text-navy hover:text-emerald"><Star className="w-3.5 h-3.5" />Make default</button>}
+                      {!a.isDefault && <button type="button" onClick={() => { saveAddress({ id: a.id, isDefault: true }); toast({ text: `${a.label} is now your default delivery address` }); }} className="inline-flex items-center gap-1.5 text-navy hover:text-emerald"><Star className="w-3.5 h-3.5" />Make default</button>}
                       <button type="button" onClick={() => setRemoving(a)} className="inline-flex items-center gap-1.5 text-charcoal/50 hover:text-[#B4432F] ml-auto"><Trash2 className="w-3.5 h-3.5" />Remove</button>
                     </div>
                   </li>
                 ))}
               </ul>
             ) : (
-              <div className="rounded-2xl bg-ivory p-6 text-center text-[13.5px] text-charcoal/60">No saved addresses yet. Add one for faster checkout.</div>
+              <div className="rounded-2xl bg-ivory p-6 text-center text-[13.5px] text-charcoal/60">No delivery addresses yet. The address you enter at checkout is saved here for your next orders.</div>
             )}
           </SectionCard>
         </div>
@@ -130,16 +145,17 @@ export default function ProfilePage() {
         </div>
       </div>
 
-      <Modal open={!!editing} onClose={() => setEditing(null)} kicker="Address book" title={editing === 'new' ? 'Add address' : 'Edit address'} size="max-w-2xl">
+      <Modal open={!!editing} onClose={() => setEditing(null)} kicker={editingOffice ? 'Billing' : 'Delivery addresses'} title={editingOffice ? 'Office address' : editing?.isNew ? 'Add delivery address' : 'Edit delivery address'} size="max-w-2xl">
         {editing && (
           <AddressForm
-            initial={editing === 'new' ? { isDefault: !user.addresses.length } : editing}
+            initial={editing.isNew ? { label: editingOffice ? 'Office' : '', isDefault: !editingOffice && !delivery.length } : editing}
+            showDefault={!editingOffice}
             onCancel={() => setEditing(null)}
-            onSubmit={(a) => { saveAddress(editing === 'new' ? a : { ...a, id: editing.id }); setEditing(null); toast({ text: 'Address saved' }); }}
+            onSubmit={(a) => { saveAddress(editing.isNew ? { ...a, kind: editing.kind } : { ...a, id: editing.id }); setEditing(null); toast({ text: editingOffice ? 'Office address saved' : 'Delivery address saved' }); }}
           />
         )}
       </Modal>
-      <Modal open={!!removing} onClose={() => setRemoving(null)} kicker="Address book" title="Remove this address?"
+      <Modal open={!!removing} onClose={() => setRemoving(null)} kicker="Delivery addresses" title="Remove this address?"
         footer={<>
           <button type="button" className="dash-btn dash-btn-ghost" onClick={() => setRemoving(null)}>Cancel</button>
           <button type="button" className="dash-btn dash-btn-danger" onClick={() => {

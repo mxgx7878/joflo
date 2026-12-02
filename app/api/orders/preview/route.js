@@ -7,7 +7,7 @@ import { previewDelivery } from '@/lib/server/orders';
 export const POST = route(async (req) => {
   const d = await body(req);
   const user = await getUser();
-  const address = d.addressId && user ? user.addresses.find((a) => a.id === d.addressId) : d.address;
+  const address = d.addressId && user ? user.addresses.find((a) => a.id === d.addressId && (a.kind || 'delivery') === 'delivery') : d.address;
   if (!address?.city && !address?.postcode) return { estimate: null };
   const cart = (Array.isArray(d.items) ? d.items : []).map((i) => ({ productId: str(i.productId, 40), qty: parseInt(i.qty, 10) || 0 })).filter((i) => i.productId && i.qty > 0);
   const products = await prisma.product.findMany({ where: { id: { in: cart.map((c) => c.productId) } }, select: { id: true, price: true } });

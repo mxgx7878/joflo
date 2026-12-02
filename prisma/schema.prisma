@@ -44,6 +44,7 @@ model Address {
   id        String  @id @default(cuid())
   userId    String
   user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      String  @default("delivery") // office (one per business account: billing / invoice "Bill to") | delivery (address book used at checkout)
   label     String  @default("")
   line1     String
   city      String
@@ -225,7 +226,8 @@ model Order {
   user          User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
   guest         Boolean   @default(false)
   customer      Json // { name, email, phone, company }
-  address       Json?
+  address       Json? // DELIVERY address: routing, distance fee, driver slip
+  billingAddress Json? // copy of the customer's OFFICE address when the order was placed (invoice "Bill to"); null for guests
   lat           Float?
   lng           Float?
   locationId    String?

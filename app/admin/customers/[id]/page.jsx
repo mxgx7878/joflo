@@ -82,7 +82,7 @@ export default function CustomerDetail() {
               <ul className="space-y-3">
                 {u.addresses.map((a) => (
                   <li key={a.id} className="flex gap-2 text-[13px] text-charcoal/80"><MapPin className="w-4 h-4 mt-0.5 text-navy/40 shrink-0" />
-                    <span><b className="text-navy">{a.label}</b>{a.isDefault && <span className="ml-2 pill bg-ivory text-charcoal/60 !py-0.5">Default</span>}<br />{a.line1}, {a.city} {a.state} {a.postcode}</span>
+                    <span><b className="text-navy">{a.label}</b><span className={`ml-2 pill !py-0.5 ${a.kind === 'office' ? 'bg-gold-pale text-[#6d4f12]' : 'bg-[#F2F8F5] text-emerald'}`}>{a.kind === 'office' ? 'Office' : 'Delivery'}</span>{a.isDefault && a.kind !== 'office' && <span className="ml-2 pill bg-ivory text-charcoal/60 !py-0.5">Default</span>}<br />{a.line1}, {a.city} {a.state} {a.postcode}</span>
                   </li>
                 ))}
               </ul>
